@@ -2,7 +2,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import validator from "validator";
 import { v2 as cloudinary } from "cloudinary";
-import doctorModel from "../Models/doctormodel.js";
+import doctorModel from "../Models/doctorModel.js";
 import appointmentModel from "../Models/AppoinmentModel.js";
 import sendEmail from "../utils/sendEmail.js";
 import userModel from "../Models/userModel.js";

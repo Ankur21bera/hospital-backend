@@ -1,39 +1,8 @@
-// import multer from "multer";
-
-// const storage = multer.diskStorage({
-//     filename:function(req,file,callback){
-//         callback(null,file.originalname)
-//     }
-// })
-// const upload = multer({storage});
-// export default upload;
-
 import multer from "multer";
-import fs from "fs";
 
-const uploadDir = "uploads";
-
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-
-    destination: function (req, file, callback) {
-        callback(null, uploadDir);
-    },
-
-    filename: function (req, file, callback) {
-        callback(
-            null,
-            `${Date.now()}-${file.originalname}`
-        );
-    }
-
-});
+const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, callback) => {
-
     const allowedTypes = [
         "image/jpeg",
         "image/jpg",
@@ -52,12 +21,14 @@ const fileFilter = (req, file, callback) => {
             false
         );
     }
-
 };
 
 const upload = multer({
     storage,
-    fileFilter
+    fileFilter,
+    limits: {
+        fileSize: 5 * 1024 * 1024
+    }
 });
 
 export default upload;

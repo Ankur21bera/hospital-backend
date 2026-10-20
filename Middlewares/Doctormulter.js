@@ -2,19 +2,30 @@ import multer from "multer";
 
 const storage = multer.memoryStorage();
 
-const fileFilter = (req, file, cb) => {
+const fileFilter = (req, file, callback) => {
+    const allowedTypes = [
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp"
+    ];
 
-    if (file.mimetype.startsWith("image/")) {
-        cb(null, true);
+    if (allowedTypes.includes(file.mimetype)) {
+        callback(null, true);
     } else {
-        cb(new Error("Only Image Files Are Allowed"), false);
+        callback(
+            new Error("Only JPG, JPEG, PNG And WEBP Images Are Allowed"),
+            false
+        );
     }
-
 };
 
 const doctorUpload = multer({
     storage,
-    fileFilter
+    fileFilter,
+    limits: {
+        fileSize: 5 * 1024 * 1024
+    }
 });
 
 export default doctorUpload;
