@@ -1,0 +1,46 @@
+import express from 'express';
+import { addDoctor, addHoliday, adminCancelAppointment, adminForgotPassword, adminLogin, adminResetPassword, adminVerifyOtp, approveLeave, approveOfflinePayment, cancelApprovedLeave, changeDoctorAvailability, createAdmin, deleteDoctor, deleteEnquiry, deleteHoliday, deleteJobApplication, getAdminAppointment, getAdminDashboard, getAllAppointments, getAllEnquiries, getAllJobApplications, getAllLeaves, getAllPatient, getDoctor, getHolidays, getOfflinePaymentRequests, getPatient, getPendingLeaves, listDoctors, markAppointmentCompleted, rejectLeave, rejectOfflinePayment, resendAdminOtp, UpdateDoctor, updateHoliday } from '../Controllers/adminController.js';
+import adminMiddleware from '../Middlewares/adminMiddleware.js';
+import upload from '../Middlewares/multer.js';
+import { getSingleLeave } from '../Controllers/doctorController.js';
+
+const adminRouter = express.Router();
+
+adminRouter.post("/create-admin",createAdmin);
+adminRouter.post("/admin-login",adminLogin);
+adminRouter.post("/forgot-password",adminForgotPassword);
+adminRouter.post("/verify-otp",adminVerifyOtp);
+adminRouter.post("/resend-otp",resendAdminOtp);
+adminRouter.post("/reset-password",adminResetPassword);
+adminRouter.post("/add-doctor",adminMiddleware,upload.single("image"),addDoctor);
+adminRouter.get("/list-doctors",adminMiddleware,listDoctors);
+adminRouter.get("/list-doctors/:id",adminMiddleware,getDoctor);
+adminRouter.put("/update-doctor/:id",adminMiddleware,upload.single("image"),UpdateDoctor);
+adminRouter.delete("/delete-doctor/:id",adminMiddleware,deleteDoctor);
+adminRouter.patch("/change-availability/:id",adminMiddleware,changeDoctorAvailability);
+adminRouter.get("/all-enquiries",adminMiddleware,getAllEnquiries);
+adminRouter.get("/all-applications",adminMiddleware,getAllJobApplications);
+adminRouter.delete("/all-enquiries/:id",adminMiddleware,deleteEnquiry);
+adminRouter.delete("/all-applications/:id",adminMiddleware,deleteJobApplication);
+adminRouter.post("/add-holiday",adminMiddleware,addHoliday);
+adminRouter.get("/list-holidays",adminMiddleware,getHolidays);
+adminRouter.delete("/delete-holiday/:holidayId",adminMiddleware,deleteHoliday);
+adminRouter.get("/admin-dashboard",adminMiddleware,getAdminDashboard);
+adminRouter.get("/patient/list",adminMiddleware,getAllPatient);
+adminRouter.get("/patient/single/:patientId",adminMiddleware,getPatient);
+adminRouter.get("/appointment/list",adminMiddleware,getAllAppointments);
+adminRouter.get("/appointment/single/:appointmentId",adminMiddleware,getAdminAppointment);
+adminRouter.put("/appointment/cancel/:appointmentId",adminMiddleware,adminCancelAppointment);
+adminRouter.put("/appointment/complete/:appointmentId",adminMiddleware,markAppointmentCompleted);
+adminRouter.get("/offline-requests",adminMiddleware,getOfflinePaymentRequests);
+adminRouter.put("/approve-offline/:appointmentId",adminMiddleware,approveOfflinePayment);
+adminRouter.put("/reject-offline/:appoinmentId",adminMiddleware,rejectOfflinePayment);
+adminRouter.put("/holiday-update/:id",adminMiddleware,updateHoliday);
+adminRouter.get("/all-leaves",adminMiddleware,getAllLeaves);
+adminRouter.get("/pending",adminMiddleware,getPendingLeaves);
+adminRouter.get("/pending/:leaveId",adminMiddleware,getSingleLeave);
+adminRouter.put("/approve/:leaveId",adminMiddleware,approveLeave);
+adminRouter.put("/reject/:leaveId",adminMiddleware,rejectLeave);
+adminRouter.put("/cancel/:leaveId",adminMiddleware,cancelApprovedLeave);
+
+export default adminRouter;
