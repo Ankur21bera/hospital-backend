@@ -638,33 +638,86 @@ export const stripeInstance = new Stripe(
     process.env.STRIPE_KEY_SECRET
 );
 
-export const createOrderRazorpay = async(req,res) => {
+export const createOrderRazorpay = async (req, res) => {
     try {
-        const {appointmentId} = req.body;
+        const { appointmentId } = req.body;
         const userId = req.userId;
-        const appoinment = await appointmentModel.findById(appointmentId);
-        if(!appoinment || appoinment.cancelled){
-            return res.json({success:false,message:"Appointment Not Found"})
-        }
-        if(appoinment.userId.toString() !== userId.toString()){
-            return res.json({success:false,message:"Unauthorised Actions"})
-        }
-        if(appoinment.paymentStatus === "paid"){
-            return res.json({success:false,message:"Payment Already Completed"})
-        }
-        const options = {
-            amount:appoinment.amount * 100,
-            currency: process.env.CURRENCY || "INR",
-            receipt:appointmentId.toString()
-        }
-        const order = await razorpayInstance.orders.create(options);
-        return res.json({success:true,order})
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({success:false,message:"Something Went Wrong"})
-    }
-}
 
+        if (!process.env.RAZORPAY_KEY_ID ||
+            !process.env.RAZORPAY_KEY_SECRET) {
+            console.error("Razorpay environment variables are missing");
+
+            return res.status(500).json({
+                success: false,
+                message: "Payment gateway configuration error"
+            });
+        }
+
+        if (!appointmentId || !userId) {
+            return res.status(400).json({
+                success: false,
+                message: "Appointment ID is required"
+            });
+        }
+
+        const appointment = await appointmentModel.findById(
+            appointmentId
+        );
+
+        if (!appointment || appointment.cancelled) {
+            return res.status(404).json({
+                success: false,
+                message: "Appointment Not Found"
+            });
+        }
+
+        if (appointment.userId.toString() !== userId.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Unauthorized Action"
+            });
+        }
+
+        if (appointment.paymentStatus === "paid") {
+            return res.status(400).json({
+                success: false,
+                message: "Payment Already Completed"
+            });
+        }
+
+        const amount = Math.round(Number(appointment.amount) * 100);
+
+        if (!Number.isSafeInteger(amount) || amount <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Appointment Amount"
+            });
+        }
+
+        const order = await razorpayInstance.orders.create({
+            amount,
+            currency: process.env.CURRENCY || "INR",
+            receipt: appointment._id.toString()
+        });
+
+        return res.status(200).json({
+            success: true,
+            order
+        });
+
+    } catch (error) {
+        console.error("Razorpay Create Order Error:", {
+            message: error.message,
+            statusCode: error.statusCode,
+            description: error.error?.description
+        });
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to create payment order. Please try again."
+        });
+    }
+};
 export const verifyRazorpayPayment = async(req,res) => {
     try {
         const {razorpay_order_id,razorpay_payment_id,razorpay_signature} = req.body;
