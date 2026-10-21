@@ -7,6 +7,7 @@ import appointmentModel from "../Models/AppoinmentModel.js";
 import sendEmail from "../utils/sendEmail.js";
 import userModel from "../Models/userModel.js";
 import leaveModel from "../Models/Leavemodel.js";
+import streamifier from "streamifier";
 
 export const doctorLogin = async (req, res) => {
   try {

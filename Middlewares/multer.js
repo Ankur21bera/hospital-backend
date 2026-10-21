@@ -8,16 +8,14 @@ const fileFilter = (req, file, callback) => {
         "image/jpg",
         "image/png",
         "image/webp",
-        "application/pdf"
+        "application/pdf",
     ];
 
     if (allowedTypes.includes(file.mimetype)) {
         callback(null, true);
     } else {
         callback(
-            new Error(
-                "Only JPG, JPEG, PNG, WEBP Images And PDF Files Are Allowed"
-            ),
+            new Error("Only JPG, JPEG, PNG, WEBP and PDF files are allowed"),
             false
         );
     }
@@ -27,8 +25,8 @@ const upload = multer({
     storage,
     fileFilter,
     limits: {
-        fileSize: 5 * 1024 * 1024
-    }
+        fileSize: 5 * 1024 * 1024, // 5 MB
+    },
 });
 
 export default upload;

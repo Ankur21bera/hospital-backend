@@ -12,8 +12,31 @@ import appointmentModel from "../Models/AppoinmentModel.js";
 import userModel from "../Models/userModel.js";
 import leaveModel from "../Models/Leavemodel.js";
 import fs from "fs";
+import streamifier from "streamifier";
 
 
+const uploadBufferToCloudinary = (file, options = {}) => {
+    return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+            {
+                folder: "prescriptio-appointment/doctors",
+                resource_type: "image",
+                ...options,
+            },
+            (error, result) => {
+                if (error) {
+                    return reject(error);
+                }
+
+                resolve(result);
+            }
+        );
+
+        streamifier
+            .createReadStream(file.buffer)
+            .pipe(uploadStream);
+    });
+};
 
 export const createAdmin = async(req,res) => {
     try {
@@ -215,17 +238,8 @@ export const addDoctor = async(req,res) => {
         } catch (error) {
             return res.status(400).json({success:false,message:"Invalid Address Format"})
         }
-        
-        const uploadResult = await cloudinary.uploader.upload(req.file.path,{
-        folder: "prescriptio-appointment/doctors",
-        resource_type: "image",
-       });
-
-       fs.unlink(req.file.path, (error) => {
-        if (error) {
-         console.error("Temporary image cleanup failed:", error.message);
-        }
-       });
+    
+        const uploadResult = await uploadBufferToCloudinary(req.file);
         const hashedPassword = await bcrypt.hash(password,10);
         const doctor = await doctorModel.create({
             name:name.trim(),
@@ -284,89 +298,184 @@ export const getDoctor = async(req,res) => {
     }
 }
 
-export const UpdateDoctor = async(req,res) => {
+
+export const UpdateDoctor = async (req, res) => {
     try {
-        const {id} = req.params;
-        const {name,email,password,speciality,degree,experience,about,fees,address,available} = req.body;
+        const { id } = req.params;
+
+        const {
+            name,
+            email,
+            password,
+            speciality,
+            degree,
+            experience,
+            about,
+            fees,
+            address,
+            available
+        } = req.body;
+
         const doctor = await doctorModel.findById(id);
-        if(!doctor){
-            return res.status(404).json({success:false,message:"Doctor Not Found"})
+
+        if (!doctor) {
+            return res.status(404).json({
+                success: false,
+                message: "Doctor Not Found"
+            });
         }
-        if(email && !validator.isEmail(email)){
-            return res.status(400).json({success:false,message:"Invalid Email"})
+
+        // Validate email
+        if (email && !validator.isEmail(email)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Email"
+            });
         }
-        if(email && email.toLowerCase() !== doctor.email){
-            const existingDoctor = await doctorModel.findOne({email:email.toLowerCase(),_id:{ $ne: id }});
-            if(existingDoctor){
-                return res.status(409).json({success:false,message:"Email Is Already Exist"})
+
+        // Check duplicate email
+        if (email && email.toLowerCase() !== doctor.email) {
+            const existingDoctor = await doctorModel.findOne({
+                email: email.toLowerCase(),
+                _id: { $ne: id }
+            });
+
+            if (existingDoctor) {
+                return res.status(409).json({
+                    success: false,
+                    message: "Email Is Already Exist"
+                });
             }
         }
-        if(password){
-            if(!validator.isStrongPassword(password,{minLength:8,minLowercase:1,minUppercase:1,minNumbers:1,minSymbols:1})){
-                return res.status(400).json({success:false,message:"Password must contain at least 8 characters, one uppercase letter, one lowercase letter, one number and one special character"})
+
+        // Update password if provided
+        if (password) {
+            if (
+                !validator.isStrongPassword(password, {
+                    minLength: 8,
+                    minLowercase: 1,
+                    minUppercase: 1,
+                    minNumbers: 1,
+                    minSymbols: 1
+                })
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message:
+                        "Password must contain at least 8 characters, one uppercase letter, one lowercase letter, one number and one special character"
+                });
             }
-            doctor.password = await bcrypt.hash(password,10);
+
+            doctor.password = await bcrypt.hash(password, 10);
         }
-        if(req.file){
-            
-        const uploadResult = await cloudinary.uploader.upload(req.file.path,{folder: "prescriptio-appointment/doctors",resource_type: "image",});
-        fs.unlink(req.file.path, (error) => {
-         if (error) {
-           console.error("Temporary image cleanup failed:", error.message);
-          }
-         });
+
+        // Upload new doctor image to Cloudinary
+        // Compatible with multer.memoryStorage()
+        if (req.file) {
+            const uploadResult = await uploadBufferToCloudinary(req.file);
+
+            if (!uploadResult || !uploadResult.secure_url) {
+                return res.status(500).json({
+                    success: false,
+                    message: "Doctor Image Upload Failed"
+                });
+            }
+
             doctor.image = uploadResult.secure_url;
         }
-        if(name !== undefined){
+
+        // Update doctor details
+        if (name !== undefined) {
             doctor.name = name.trim();
         }
-        if(email !== undefined){
-            doctor.email = email.toLowerCase()
+
+        if (email !== undefined) {
+            doctor.email = email.toLowerCase();
         }
-        if(speciality !== undefined){
-            doctor.speciality = speciality
+
+        if (speciality !== undefined) {
+            doctor.speciality = speciality;
         }
-        if(degree !== undefined){
-            doctor.degree = degree
+
+        if (degree !== undefined) {
+            doctor.degree = degree;
         }
-        if(experience !== undefined){
-            doctor.experience = experience
+
+        if (experience !== undefined) {
+            doctor.experience = experience;
         }
-        if(about !== undefined){
-            doctor.about = about
+
+        if (about !== undefined) {
+            doctor.about = about;
         }
-        if(fees !== undefined){
-            doctor.fees = Number(fees)
+
+        if (fees !== undefined) {
+            const parsedFees = Number(fees);
+
+            if (!Number.isFinite(parsedFees) || parsedFees < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please Enter Valid Doctor Fees"
+                });
+            }
+
+            doctor.fees = parsedFees;
         }
-        if(address !== undefined){
+
+        // Update address
+        if (address !== undefined) {
             try {
-                doctor.address = typeof address === "string" ? JSON.parse(address) : address;
+                doctor.address =
+                    typeof address === "string"
+                        ? JSON.parse(address)
+                        : address;
             } catch (error) {
-                return res.status(400).json({success:false,message:"Invalid Address Format"})
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Address Format"
+                });
             }
         }
-        if(available !== undefined){
-            doctor.available = available === true || available === "true";
+
+        // Update availability
+        if (available !== undefined) {
+            doctor.available =
+                available === true || available === "true";
         }
+
         await doctor.save();
-        return res.status(200).json({success:true,message:"Doctor Updated Successfully",doctor:{
-            id:doctor._id,
-            name:doctor.name,
-            email:doctor.email,
-            image:doctor.image,
-            speciality:doctor.speciality,
-            degree:doctor.degree,
-            experience:doctor.experience,
-            about:doctor.about,
-            fees:doctor.fees,
-            address:doctor.address,
-            available:doctor.available
-        }})
+
+        return res.status(200).json({
+            success: true,
+            message: "Doctor Updated Successfully",
+            doctor: {
+                id: doctor._id,
+                name: doctor.name,
+                email: doctor.email,
+                image: doctor.image,
+                speciality: doctor.speciality,
+                degree: doctor.degree,
+                experience: doctor.experience,
+                about: doctor.about,
+                fees: doctor.fees,
+                address: doctor.address,
+                available: doctor.available
+            }
+        });
+
     } catch (error) {
-        console.log(error);
-        return res.status(500).json({success:false,message:"Something Went Wrong"})
+        console.error("Update Doctor Error:", error);
+         console.error("UPDATE DOCTOR ERROR:", error);
+    console.error("Error message:", error.message);
+    console.error("Error stack:", error.stack);
+
+        return res.status(500).json({
+            success: false,
+            message: "Something Went Wrong"
+        });
     }
-}
+};
+
 
 export const deleteDoctor = async(req,res) => {
     try {

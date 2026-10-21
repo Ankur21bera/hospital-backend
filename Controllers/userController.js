@@ -15,6 +15,30 @@ import fs from 'fs'
 import holidayModel from '../Models/Holidaymodel.js';
 import leaveModel from '../Models/Leavemodel.js';
 
+
+const uploadBufferToCloudinary = (file, options = {}) => {
+    return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+            {
+                folder: "prescriptio_appointment/users",
+                resource_type: "image",
+                ...options
+            },
+            (error, result) => {
+                if (error) {
+                    return reject(error);
+                }
+
+                resolve(result);
+            }
+        );
+
+        streamifier
+            .createReadStream(file.buffer)
+            .pipe(uploadStream);
+    });
+};
+
 export const registerUser = async(req,res) => {
     try {
         const {name,email,password,phone,gender} = req.body;
@@ -245,120 +269,149 @@ export const getProfile = async(req,res) => {
     }
 } 
 
-export const updateProfile = async(req,res) => {
+
+export const updateProfile = async (req, res) => {
     try {
-        const {name,phone,address,gender,dob} = req.body;
+        const { name, phone, address, gender, dob } = req.body;
 
         const user = await userModel.findById(req.userId);
 
-        if(!user){
+        if (!user) {
             return res.status(404).json({
-                success:false,
-                message:"User Not Found"
-            })
+                success: false,
+                message: "User Not Found"
+            });
         }
 
-        if(name !== undefined){
-            if(!name.trim()){
+        // Update name
+        if (name !== undefined) {
+            if (typeof name !== "string" || !name.trim()) {
                 return res.status(400).json({
-                    success:false,
-                    message:"Name Cannot Be Empty"
-                })
+                    success: false,
+                    message: "Name Cannot Be Empty"
+                });
             }
 
             user.name = name.trim();
         }
 
-        if(phone !== undefined){
-            if(!validator.isMobilePhone(String(phone),"any")){
+        // Update phone
+        if (phone !== undefined) {
+            const phoneNumber = String(phone).trim();
+
+            if (!validator.isMobilePhone(phoneNumber, "any")) {
                 return res.status(400).json({
-                    success:false,
-                    message:"Please Enter Valid Mobile Number"
-                })
+                    success: false,
+                    message: "Please Enter Valid Mobile Number"
+                });
             }
 
-            user.phone = phone;
+            user.phone = phoneNumber;
         }
 
-        if(address !== undefined){
+        // Update address
+        if (address !== undefined) {
+            let parsedAddress;
 
             try {
-
-                const parsedAddress =
+                parsedAddress =
                     typeof address === "string"
                         ? JSON.parse(address)
                         : address;
-
-                user.address = {
-                    line1: parsedAddress?.line1?.trim() || "",
-                    line2: parsedAddress?.line2?.trim() || "",
-                };
-
-            } catch(error) {
-
+            } catch (error) {
                 return res.status(400).json({
-                    success:false,
-                    message:"Invalid Address Format"
-                })
-
+                    success: false,
+                    message: "Invalid Address Format"
+                });
             }
+
+            if (
+                !parsedAddress ||
+                typeof parsedAddress !== "object" ||
+                Array.isArray(parsedAddress)
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Address Format"
+                });
+            }
+
+            user.address = {
+                line1:
+                    typeof parsedAddress.line1 === "string"
+                        ? parsedAddress.line1.trim()
+                        : "",
+                line2:
+                    typeof parsedAddress.line2 === "string"
+                        ? parsedAddress.line2.trim()
+                        : ""
+            };
         }
 
-        if(gender !== undefined){
+        // Update gender
+        if (gender !== undefined) {
             user.gender = gender;
         }
 
-        if(dob !== undefined){
+        // Update date of birth
+        if (dob !== undefined) {
             user.dob = dob;
         }
 
-        if(req.file){
+        // Upload profile image to Cloudinary
+        // Compatible with multer.memoryStorage()
+        if (req.file) {
+            if (!req.file.mimetype?.startsWith("image/")) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please Upload a Valid Image"
+                });
+            }
 
-            const result = await cloudinary.uploader.upload(
-                req.file.path,
+            const uploadResult = await uploadBufferToCloudinary(
+                req.file,
                 {
-                    folder:"prescriptio_appointment/users"
+                    folder: "prescriptio_appointment/users"
                 }
             );
 
-            user.image = result.secure_url;
+            if (!uploadResult?.secure_url) {
+                return res.status(500).json({
+                    success: false,
+                    message: "Profile Image Upload Failed"
+                });
+            }
 
-            // Local uploaded file delete
-            fs.unlink(req.file.path,(error) => {
-                if(error){
-                    console.log("Local File Delete Error:",error.message);
-                }
-            });
+            user.image = uploadResult.secure_url;
         }
 
         await user.save();
 
         return res.status(200).json({
-            success:true,
-            message:"Profile Updated Successfully",
-            user:{
-                id:user._id,
-                name:user.name,
-                email:user.email,
-                phone:user.phone,
-                image:user.image,
-                address:user.address,
-                gender:user.gender,
-                dob:user.dob,
-                role:user.role
+            success: true,
+            message: "Profile Updated Successfully",
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                image: user.image,
+                address: user.address,
+                gender: user.gender,
+                dob: user.dob,
+                role: user.role
             }
-        })
+        });
 
     } catch (error) {
-
-        console.log(error);
-
+        console.error("Update Profile Error:", error);
         return res.status(500).json({
-            success:false,
-            message:"Something Went Wrong"
-        })
+            success: false,
+            message: "Something Went Wrong"
+        });
     }
-}
+};
+
 
 export const bookAppointment = async(req,res) => {
     try {
@@ -1288,10 +1341,9 @@ export const submitEnquiry = async(req,res) => {
     }
 }
 
+
 export const applyJob = async (req, res) => {
-
     try {
-
         const {
             name,
             email,
@@ -1299,138 +1351,107 @@ export const applyJob = async (req, res) => {
             jobType
         } = req.body;
 
-
         // Required fields validation
-        if (!name || !email || !phone || !jobType) {
-
+        if (
+            !name?.trim() ||
+            !email?.trim() ||
+            !phone?.trim() ||
+            !jobType?.trim()
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Please Fill All Required Fields"
             });
-
         }
-
 
         // Resume validation
         if (!req.file) {
-
             return res.status(400).json({
                 success: false,
                 message: "Please Upload Resume"
             });
-
         }
 
-
-        const filePath = req.file.path;
-
-
         // PDF validation
-        if (req.file.mimetype !== "application/pdf") {
-
-            if (fs.existsSync(filePath)) {
-                fs.unlinkSync(filePath);
-            }
-
+        if (
+            req.file.mimetype !== "application/pdf" ||
+            !req.file.originalname.toLowerCase().endsWith(".pdf")
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Only PDF Resume Is Allowed"
             });
-
         }
 
-
-        // Create safe Cloudinary public ID
+        // Create safe PDF filename
         const originalName = req.file.originalname
             .replace(/\.pdf$/i, "")
-            .replace(/[^a-zA-Z0-9-_]/g, "-");
+            .replace(/[^a-zA-Z0-9_-]/g, "-")
+            .slice(0, 100);
 
-
-        const publicId = `${Date.now()}-${originalName}`;
-
+        const publicId = `${Date.now()}-${originalName || "resume"}.pdf`;
 
         // Upload PDF to Cloudinary
-        const result = await cloudinary.uploader.upload(
-            filePath,
-            {
-                resource_type: "raw",
-                folder: "resumes",
-                public_id: publicId
-            }
-        );
+        const result = await new Promise((resolve, reject) => {
+            const uploadStream = cloudinary.uploader.upload_stream(
+                {
+                    resource_type: "raw",
+                    folder: "resumes",
+                    public_id: publicId,
+                    overwrite: false,
+                    use_filename: false,
+                    unique_filename: false,
+                    format: "pdf"
+                },
+                (error, uploadedFile) => {
+                    if (error) {
+                        return reject(error);
+                    }
 
+                    resolve(uploadedFile);
+                }
+            );
+
+            streamifier
+                .createReadStream(req.file.buffer)
+                .pipe(uploadStream);
+        });
 
         // Save career application
         const application = new contactModel({
-
             name: name.trim(),
-
-            email: email
-                .trim()
-                .toLowerCase(),
-
+            email: email.trim().toLowerCase(),
             phone: phone.trim(),
-
             jobType: jobType.trim(),
-
             resume: result.secure_url,
-
             resumeName: req.file.originalname,
-
             resumePublicId: result.public_id,
-
             type: "career",
-
             status: "new"
-
         });
-
 
         await application.save();
 
-
-        // Delete local uploaded file
-        if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-        }
-
-
         return res.status(201).json({
-
             success: true,
-
             message: "Job Application Submitted Successfully",
-
             application
-
         });
-
 
     } catch (error) {
-
-        console.log(error);
-
-
-        // Delete local file if something fails
-        if (
-            req.file?.path &&
-            fs.existsSync(req.file.path)
-        ) {
-            fs.unlinkSync(req.file.path);
-        }
-
+        console.error(
+            "Apply Job Error:",
+            error.message || error
+        );
 
         return res.status(500).json({
-
             success: false,
-
-            message: error.message
-
+            message: "Something Went Wrong",
+            error: error.message
         });
-
     }
-
 };
+
 
 export const getUserHolidays = async (req, res) => {
     try {
