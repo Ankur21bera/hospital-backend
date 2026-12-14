@@ -1048,69 +1048,88 @@ export const adminCancelAppointment = async (req, res) => {
     }
 };
 
-export const markAppointmentCompleted = async(req,res) => {
-    try {
-        if(!req.adminEmail || req.adminRole !== "Admin"){
-            return res.status(403).json({success:false,message:"Admin Access Required"})
-        }
-        const {appointmentId} = req.params;
-        const appointment = await appointmentModel.findById(appointmentId);
-        if(!appointment){
-            return res.status(404).json({success:false,message:"Appointment Not Found"})
-        }
-        if(appointment.cancelled){
-            return res.status(400).json({success:false,message:"Cancelled Appointment Not Approved For Complete"})
-        }
-        if(appointment.isCompleted){
-            return res.status(400).json({success:false,message:"Appointment Already Completed"})
-        }
-        appointment.isCompleted = true;
-        appointment.notifications.push({message:`Your appointment with ${appointment.docData?.name || "Doctor"} has been completed successfully. Thank you for visiting our hospital.`,read: false});
-        await appointment.save();
-        if(appointment.userData?.email){
-            await sendEmail(appointment.userData.email,"Appointment Completed",
-                `<h2>Appointment Completed</h2>
-                <p>
-                    Hello ${
-                        appointment.userData.name ||
-                        "Patient"
-                    },
-                </p>
-                <p>
-                    Your appointment has been completed successfully.
-                </p>
-                <p>
-                    <strong>Doctor:</strong>
-                    ${
-                        appointment.docData?.name ||
-                        ""
-                    }
-                </p>
-                <p>
-                    <strong>Date:</strong>
-                    ${appointment.slotDate}
-                </p>
-                <p>
-                    <strong>Time:</strong>
-                    ${appointment.slotTime}
-                </p>
-                <p>
-                    Thank you for visiting our hospital.
-                </p>
-                <p>
-                    We appreciate your trust and hope to serve you again.
-                </p>
-                <p>
-                    <strong>Thank You!</strong>
-                </p>`
-            )
-        }
-        return res.status(200).json({success:false,message:"Appointment Mark Completed Successfully",appointment});
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({success:false,message:"Something Went Wrong"})
+
+export const markAppointmentCompleted = async (req, res) => {
+  try {
+    if (!req.adminEmail || req.adminRole !== "Admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Admin Access Required"
+      });
     }
-}
+
+    const { appointmentId } = req.params;
+
+    const appointment = await appointmentModel.findById(appointmentId);
+
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Appointment Not Found"
+      });
+    }
+
+    if (appointment.cancelled) {
+      return res.status(400).json({
+        success: false,
+        message: "Cancelled Appointment Not Approved For Complete"
+      });
+    }
+
+    if (appointment.isCompleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Appointment Already Completed"
+      });
+    }
+
+    // Mark appointment completed
+    appointment.isCompleted = true;
+
+    appointment.notifications.push({
+      message: `Your appointment with ${
+        appointment.docData?.name || "Doctor"
+      } has been completed successfully. Thank you for visiting our hospital.`,
+      read: false
+    });
+
+    await appointment.save();
+
+    // Send email separately
+    if (appointment.userData?.email) {
+      try {
+        await sendEmail(
+          appointment.userData.email,
+          "Appointment Completed",
+          `<h2>Appointment Completed</h2>
+          <p>Hello ${appointment.userData.name || "Patient"},</p>
+          <p>Your appointment has been completed successfully.</p>
+          <p><strong>Doctor:</strong> ${appointment.docData?.name || ""}</p>
+          <p><strong>Date:</strong> ${appointment.slotDate}</p>
+          <p><strong>Time:</strong> ${appointment.slotTime}</p>
+          <p>Thank you for visiting our hospital.</p>`
+        );
+      } catch (emailError) {
+        console.error("Appointment Completion Email Error:", emailError);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointment Mark Completed Successfully",
+      appointment
+    });
+
+  } catch (error) {
+    console.error("Mark Appointment Completed Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Something Went Wrong"
+    });
+  }
+};
+
 
 export const updateHoliday = async(req,res) => {
     try {
