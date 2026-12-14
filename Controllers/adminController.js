@@ -660,36 +660,24 @@ export const approveOfflinePayment = async(req,res) => {
         appointment.paymentStatus = "paid";
         appointment.notifications.push({message:"Your Offline Payment Has Been Approved Successfully",read:false});
         await appointment.save();
-        if(appointment.userData?.email){
-            await sendEmail(appointment.userData.email,"Offline Payment Approved",
-                ` <h2>Payment Successful</h2>
-                <p>
-                    Hello ${appointment.userData.name || "Patient"},
-                </p>
-                <p>
-                    Your offline payment has been approved by the hospital admin.
-                </p>
-                <p>
-                    <strong>Doctor:</strong>
-                    ${appointment.docData?.name || ""}
-                </p>
-                <p>
-                    <strong>Appointment Date:</strong>
-                    ${appointment.slotDate}
-                </p>
-                <p>
-                    <strong>Appointment Time:</strong>
-                    ${appointment.slotTime}
-                </p>
-                <p>
-                    <strong>Amount Paid:</strong>
-                    ₹${appointment.amount}
-                </p>
-                <p>
-                    Thank you for choosing our hospital.
-                </p>`
-            )
-        }
+        if (appointment.userData?.email) {
+    try {
+        await sendEmail(
+            appointment.userData.email,
+            "Offline Payment Approved",
+            `<h2>Payment Successful</h2>
+            <p>Hello ${appointment.userData.name || "Patient"},</p>
+            <p>Your offline payment has been approved by the hospital admin.</p>
+            <p><strong>Doctor:</strong> ${appointment.docData?.name || ""}</p>
+            <p><strong>Appointment Date:</strong> ${appointment.slotDate}</p>
+            <p><strong>Appointment Time:</strong> ${appointment.slotTime}</p>
+            <p><strong>Amount Paid:</strong> ₹${appointment.amount}</p>
+            <p>Thank you for choosing our hospital.</p>`
+        );
+    } catch (emailError) {
+        console.error("Offline Payment Approval Email Error:", emailError);
+    }
+}
         return res.status(200).json({success:true,message:"Offline Payment Approved Successfully",appointment})
     } catch (error) {
         console.log(error);
@@ -718,34 +706,23 @@ export const rejectOfflinePayment = async(req,res) => {
         appointment.paymentStatus = "rejected";
         appointment.notifications.push({message:"Your Offline Payment Requested Is Rejected Due To Some Reason",read:false});
         await appointment.save();
-        if(appointment.userData?.email){
-            await sendEmail(
-                appointment.userData.email,
-                "offline payment request rejected",
-                `<h2>Offline Payment Request Rejected</h2>
-                <p>
-                    Hello ${appointment.userData.name || "Patient"},
-                </p>
-                <p>
-                    Your offline payment request has been rejected by the hospital admin.
-                </p>
-                <p>
-                    <strong>Doctor:</strong>
-                    ${appointment.docData?.name || ""}
-                </p>
-                <p>
-                    <strong>Appointment Date:</strong>
-                    ${appointment.slotDate}
-                </p>
-                <p>
-                    <strong>Appointment Time:</strong>
-                    ${appointment.slotTime}
-                </p>
-                <p>
-                    Please contact the hospital for more information.
-                </p>`
-            )
-        }
+        if (appointment.userData?.email) {
+    try {
+        await sendEmail(
+            appointment.userData.email,
+            "Offline Payment Request Rejected",
+            `<h2>Offline Payment Request Rejected</h2>
+            <p>Hello ${appointment.userData.name || "Patient"},</p>
+            <p>Your offline payment request has been rejected by the hospital admin.</p>
+            <p><strong>Doctor:</strong> ${appointment.docData?.name || ""}</p>
+            <p><strong>Appointment Date:</strong> ${appointment.slotDate}</p>
+            <p><strong>Appointment Time:</strong> ${appointment.slotTime}</p>
+            <p>Please contact the hospital for more information.</p>`
+        );
+    } catch (emailError) {
+        console.error("Offline Payment Rejection Email Error:", emailError);
+    }
+}
         return res.status(200).json({success:true,message:"Offline Payment Rejected Successfully",appointment})
     } catch (error) {
         console.log(error);
