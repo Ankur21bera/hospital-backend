@@ -34,7 +34,7 @@ adminRouter.put("/appointment/cancel/:appointmentId",adminMiddleware,adminCancel
 adminRouter.put("/appointment/complete/:appointmentId",adminMiddleware,markAppointmentCompleted);
 adminRouter.get("/offline-requests",adminMiddleware,getOfflinePaymentRequests);
 adminRouter.put("/approve-offline/:appointmentId",adminMiddleware,approveOfflinePayment);
-adminRouter.put("/reject-offline/:appoinmentId",adminMiddleware,rejectOfflinePayment);
+adminRouter.put("/reject-offline/:appointmentId", adminMiddleware, rejectOfflinePayment);
 adminRouter.put("/holiday-update/:id",adminMiddleware,updateHoliday);
 adminRouter.get("/all-leaves",adminMiddleware,getAllLeaves);
 adminRouter.get("/pending",adminMiddleware,getPendingLeaves);
